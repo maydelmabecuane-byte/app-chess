@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Neon Grid Duel</title>
+
+<style>
+body {
+    margin: 0;
+    background: radial-gradient(circle at top, #0a0f2a, #02030a);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: Arial;
+    color: white;
+}
+
+.container {
+    text-align: center;
+}
+
+/* HEADER HUD */
+.hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    width: 340px;
+    color: #00e5ff;
+    font-size: 18px;
+}
+
+.score {
+    font-size: 16px;
+}
+
+/* BUTTONS */
+.buttons {
+    display: flex;
+    gap: 10px;
+}
+
+button {
+    padding: 6px 10px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #00e5ff;
+    color: black;
+    font-weight: bold;
+}
+
+/* BOARD */
+.board {
+    display: grid;
+    grid-template-columns: repeat(3, 110px);
+    gap: 10px;
+}
+
+.cell {
+    width: 110px;
+    height: 110px;
+    background: rgba(255,255,255,0.04);
+    border: 2px solid rgba(0,255,255,0.2);
+    border-radius: 14px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+}
+
+/* PLAYERS */
+.x {
+    width: 55px;
+    height: 55px;
+    border-radius: 50%;
+    background: #ff2e2e;
+    box-shadow: 0 0 20px #ff2e2e;
+}
+
+.o {
+    width: 55px;
+    height: 55px;
+    border-radius: 50%;
+    background: #00e5ff;
+    box-shadow: 0 0 20px #00e5ff;
+}
+
+/* STATUS */
+#status {
+    margin: 10px 0;
+    color: #00e5ff;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- SCOREBOARD -->
+    <div class="hud">
+        <div>🔥 Munir: <span id="scoreX">0</span></div>
+        <div>❄ Maydel: <span id="scoreO">0</span></div>
+
+        <div class="buttons">
+            <button onclick="togglePause()">Pause</button>
+            <button onclick="restartGame()">Restart</button>
+        </div>
+    </div>
+
+    <div id="status">Placement Phase: Munir starts</div>
+
+    <div class="board" id="board"></div>
+</div>
+
+<script>
+const boardEl = document.getElementById("board");
+const statusEl = document.getElementById("status");
+
+let board = Array(9).fill(null);
+
+let currentPlayer = "X";
+let selected = null;
+let paused = false;
+
+let placed = { X: 0, O: 0 };
+
+let score = { X: 0, O: 0 };
+
+const winPatterns = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+];
+
+function render() {
+    boardEl.innerHTML = "";
+
+    board.forEach((cell, i) => {
+        const div = document.createElement("div");
+        div.className = "cell";
+
+        if (cell) {
+            const stone = document.createElement("div");
+            stone.className = cell.player.toLowerCase();
+            div.appendChild(stone);
+        }
+
+        div.onclick = () => handleClick(i);
+        boardEl.appendChild(div);
+    });
+}
+
+/* PAUSE */
+function togglePause() {
+    paused = !paused;
+    statusEl.innerText = paused ? "Game Paused" : getStatusText();
+}
+
+/* RESTART */
+function restartGame() {
+    board = Array(9).fill(null);
+    currentPlayer = "X";
+    placed = { X: 0, O: 0 };
+    selected = null;
+    paused = false;
+
+    statusEl.innerText = "Placement Phase: Munir starts";
+    render();
+}
+
+/* STATUS TEXT */
+function getStatusText() {
+    if (placed.X < 3 || placed.O < 3) {
+        return `Placement Phase: ${currentPlayer === "X" ? "Munir" : "Maydel"} turn`;
+    }
+    return `Movement Phase: ${currentPlayer === "X" ? "Munir" : "Maydel"} turn`;
+}
+
+function updateScore() {
+    document.getElementById("scoreX").innerText = score.X;
+    document.getElementById("scoreO").innerText = score.O;
+}
+
+function handleClick(i) {
+    if (paused) return;
+
+    // PLACEMENT PHASE
+    if (placed.X < 3 || placed.O < 3) {
+
+        if (!board[i]) {
+            board[i] = { player: currentPlayer };
+            placed[currentPlayer]++;
+
+            if (checkWin()) {
+                win();
+                return;
+            }
+
+            currentPlayer = currentPlayer === "X" ? "O" : "X";
+            statusEl.innerText = getStatusText();
+
+            render();
+        }
+
+        return;
+    }
+
+    // MOVEMENT PHASE
+    const cell = board[i];
+
+    if (cell && cell.player === currentPlayer) {
+        selected = i;
+        return;
+    }
+
+    if (selected !== null && !board[i]) {
+        board[i] = board[selected];
+        board[selected] = null;
+        selected = null;
+
+        if (checkWin()) {
+            win();
+            return;
+        }
+
+        currentPlayer = currentPlayer === "X" ? "O" : "X";
+        statusEl.innerText = getStatusText();
+
+        render();
+    }
+}
+
+/* WIN SYSTEM */
+function win() {
+    if (currentPlayer === "X") {
+        score.X++;
+    } else {
+        score.O++;
+    }
+
+    updateScore();
+
+    statusEl.innerText =
+        `🎉 ${currentPlayer === "X" ? "Munir" : "Maydel"} Wins!`;
+
+    render();
+}
+
+/* WIN CHECK */
+function checkWin() {
+    return winPatterns.some(pattern =>
+        pattern.every(i => board[i]?.player === currentPlayer)
+    );
+}
+
+render();
+updateScore();
+</script>
+
+</body>
+</html>
